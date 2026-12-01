@@ -1,0 +1,17 @@
+﻿question,expected_file
+"What is the cancellation notice period?",cancellation_policy.txt
+"Can I cancel my subscription immediately?",cancellation_policy.txt
+"How can I change my subscription plan?",plan_change_policy.txt
+"When does a downgrade take effect?",plan_change_policy.txt
+"How long does a recharge refund take?",recharge_and_refund_policy.txt
+"What happens if my recharge fails?",recharge_and_refund_policy.txt
+"What retention offers are available?",retention_offers_policy.txt
+"Who is eligible for a loyalty discount?",retention_offers_policy.txt
+"Can I get a free add-on pack as a retention offer?",retention_offers_policy.txt
+"How much does an additional technician visit cost?",technical_support_policy.txt
+"How quickly will a technician visit my home?",technical_support_policy.txt
+"Can I get compensation for a company-side fault?",technical_support_policy.txt
+"Does Tata Play provide international roaming?",unanswerable
+"Can I transfer my subscription to another country?",unanswerable
+"What is the process for buying a new television?",unanswerable
+"Does Tata Play provide free internet service?",unanswerable

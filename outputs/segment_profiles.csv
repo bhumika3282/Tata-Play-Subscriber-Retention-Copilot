@@ -1,0 +1,4 @@
+segment,tenure_months,hours_watched_per_week,monthly_recharge_inr,customer_count,churn_rate,segment_name
+0,34.19,31.73,872.6,651,11.06,Premium
+1,32.42,13.36,404.24,717,16.04,Regular
+2,8.15,13.4,464.75,1032,31.69,At-Risk
