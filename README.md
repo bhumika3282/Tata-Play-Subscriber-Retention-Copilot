@@ -20,25 +20,26 @@ Run these commands in PowerShell from the project root:
 8. `python create_database.py`
 9. `Copy-Item .\data\tata_play.db .\data\tataplay.db -Force`
 10. `python run_sql.py`
-11. `New-Item -ItemType Directory -Force .\data\clean`
-12. `Copy-Item .\data\cleaned\subscribers_clean.csv .\data\clean\subscribers.csv`
-13. `Copy-Item .\data\cleaned\recharges_clean.csv .\data\clean\recharges.csv`
-14. `Copy-Item .\data\raw\plans.csv .\data\clean\plans.csv`
-15. `python prepare_data.py`
-16. `python churn_model.py`
-17. `python tune_models.py`
-18. `python threshold_tuning.py`
-19. `python evaluate_test.py`
-20. `python save_final_model.py`
-21. `python customer_segmentation.py`
-22. `python spend_model.py`
-23. `python revenue_at_risk.py`
-24. `python ticket_classifier.py`
-25. `python ticket_extractor.py`
-26. `Copy-Item .\outputs\ticket_extraction.jsonl .\outputs\ticket_extractions.jsonl -Force`
-27. `python rag_policy.py`
-28. `python rag_answer_eval.py`
-29. `python copilot.py`
+11. `python sql/run_sql_checks.py`
+12. `New-Item -ItemType Directory -Force .\data\clean`
+13. `Copy-Item .\data\cleaned\subscribers_clean.csv .\data\clean\subscribers.csv`
+14. `Copy-Item .\data\cleaned\recharges_clean.csv .\data\clean\recharges.csv`
+15. `Copy-Item .\data\raw\plans.csv .\data\clean\plans.csv`
+16. `python prepare_data.py`
+17. `python churn_model.py`
+18. `python tune_models.py`
+19. `python threshold_tuning.py`
+20. `python evaluate_test.py`
+21. `python save_final_model.py`
+22. `python customer_segmentation.py`
+23. `python spend_model.py`
+24. `python revenue_at_risk.py`
+25. `python ticket_classifier.py`
+26. `python ticket_extractor.py`
+27. `Copy-Item .\outputs\ticket_extraction.jsonl .\outputs\ticket_extractions.jsonl -Force`
+28. `python rag_policy.py`
+29. `python rag_answer_eval.py`
+30. `python copilot.py`
 The project was developed using Python 3.12.10.
 
 Follow the commands in the project reproduction workflow to generate data, clean datasets, build the database, train models, evaluate results, and generate retention briefs.
@@ -47,14 +48,24 @@ Follow the commands in the project reproduction workflow to generate data, clean
 
 - Generated synthetic subscriber, recharge, plan, and support ticket data.
 - Cleaned datasets and performed data quality checks.
-- Created a SQLite database for subscribers, recharges, and tickets.
+- Created a SQLite database containing subscribers, recharges, plans, and tickets tables.
 - Used SQL queries to analyze subscriber and support data.
+### SQL Analysis
 
-# Part B - Subscriber Churn Prediction
-## 1. Objective
+Implemented and validated four SQL queries:
+
+1. Revenue by plan using JOIN and aggregation.
+2. Subscribers who never successfully recharged using LEFT JOIN.
+3. City-wise subscriber ranking using RANK, DENSE_RANK and ROW_NUMBER.
+4. Running recharge total for subscriber TP00010 using a window function.
+
+All four queries were executed and their results were saved in `outputs/sql_query_results.txt`.
+
+## Part B - Subscriber Churn Prediction
+### 1. Objective
 The objective is to predict which Tata Play subscribers are likely to churn using machine learning models.
 
-## 2. Feature Engineering
+### 2. Feature Engineering
 Created three recharge-related features:
 - n_success_6m
 - n_failed_6m
@@ -62,7 +73,7 @@ Created three recharge-related features:
 
 Selected 12 numerical features and 4 categorical features.
 
-## 3. Data Splitting
+### 3. Data Splitting
 The dataset was divided using stratified splitting:
 - Training: 1440 rows (308 churners)
 - Validation: 480 rows (103 churners)
@@ -72,7 +83,7 @@ Random state: 42.
 
 The test set was held out first, followed by the train-validation split.
 
-## 4. Data Preprocessing
+### 4. Data Preprocessing
 - Missing numerical values were filled using median.
 - Missing categorical values were filled using most frequent values.
 - Numerical features were standardized using StandardScaler.
@@ -82,7 +93,7 @@ The test set was held out first, followed by the train-validation split.
 - Median age learned from training data: 38.0.
 - Training mean tenure: 22.65.
 
-## 5. Model Training
+### 5. Model Training
 The following models were evaluated:
 - Majority Class Baseline
 - Logistic Regression
@@ -94,7 +105,7 @@ Validation results:
 - Decision Tree F1 Score: 0.451
 - Random Forest F1 Score: 0.518
 
-## 6. Hyperparameter Tuning
+### 6. Hyperparameter Tuning
 Used 5-fold Stratified Cross-Validation with F1 scoring.
 
 Best Random Forest parameters:
@@ -105,7 +116,7 @@ Best Random Forest parameters:
 Best Random Forest CV F1 Score: 0.435
 CV Standard Deviation: 0.065
 
-## 7. Threshold Tuning
+### 7. Threshold Tuning
 
 Thresholds from 0.10 to 0.90 were evaluated using validation data.
 
@@ -123,7 +134,7 @@ Validation costs:
 
 Random Forest was selected because it achieved the lower validation cost.
 
-## 8. Data Leakage Prevention
+### 8. Data Leakage Prevention
 The columns closure_request_logged and next_cycle_recharge_inr were excluded from the final prediction model because they contain future information.
 
 Leakage experiment:
@@ -132,7 +143,7 @@ Leakage experiment:
 
 The model without leakage is more suitable for real-world prediction.
 
-## 9. Final Test Evaluation
+### 9. Final Test Evaluation
 
 Random Forest at threshold 0.30:
 
@@ -147,7 +158,7 @@ Random Forest at threshold 0.30:
 - Total Cost: Rs. 54,000
 
 The final model was selected using validation performance before test evaluation.
-## 10. Feature Importance
+### 10. Feature Importance
 Top five Random Forest features:
 1. support_calls_90d
 2. recency_days
@@ -155,20 +166,20 @@ Top five Random Forest features:
 4. n_success_6m
 5. hours_watched_per_week
 
-## 11. Final Model
+### 11. Final Model
 The selected Random Forest pipeline was saved at:
 
 outputs/churn_model.joblib
 
 The saved model was reloaded and verified. Predictions were identical after reloading.
 
-## 12. Test Data Protection
+### 12. Test Data Protection
 - Training data was used to fit preprocessing and train models.
 - Validation data was used for model comparison and threshold selection.
 - Test data was reserved for final evaluation after model selection.
 - Test data was not used for preprocessing fitting, hyperparameter tuning, or threshold selection.
 
-## 13. Output Files
+### 13. Output Files
 - outputs/churn_model.joblib
 - outputs/test_scores.csv
 - outputs/feature_importance.csv
@@ -224,8 +235,8 @@ The saved model was reloaded and verified. Predictions were identical after relo
 
 Note: The retention priority list uses test subscribers whose churn outcomes are already known. It demonstrates the prioritization method and is illustrative, not a forward-looking evaluation.
 
-## Part D – Task 1: Reliable LLM Client
-
+## Part D - LLM and Retention Copilot
+### Task 1 - Reliable LLM Client
 ### Implementation
 - Created `llm_client.py` with a `call_llm()` function.
 - Used the offline `mock_llm.post()` API by default.
@@ -261,7 +272,15 @@ The client supports an optional live mode using environment variables:
 - `LLM_URL` – live API endpoint.
 
 When live mode is enabled, the client uses `requests.post()`. The API key is never stored in the source code. No live API call is required for this project demonstration.
+### Task 2 - Ticket Classification
 ### Few-Shot Classification Errors
+### Classification Results
+
+| Method | Correct Predictions | Accuracy |
+|---|---:|---:|
+| Weak prompting | 0 valid | 0% |
+| Zero-shot prompting | 123/146 | 84.25% |
+| Few-shot prompting | 142/146 | 97.26% |
 
 Four tickets were incorrectly classified because they contained overlapping keywords or multiple customer intents.
 
@@ -271,7 +290,7 @@ Four tickets were incorrectly classified because they contained overlapping keyw
 
 **Proposed improvement:** Add more examples containing negation and multiple intents, and instruct the classifier to identify the customer's main request rather than simply matching keywords. This can improve classification accuracy for ambiguous tickets.
 Chain-of-thought prompting can help with complex tickets that contain multiple issues or ambiguous customer requests because it encourages step-by-step reasoning. However, it is not necessary for this task because the classification uses four fixed labels and few-shot examples already provide strong guidance.
-## Part D – Task 3: Pydantic Structured Extraction
+### Task 3 - Pydantic Structured Extraction
 
 Implemented structured ticket information extraction using Pydantic and LangChain's PydanticOutputParser.
 
@@ -297,7 +316,7 @@ Implemented structured ticket information extraction using Pydantic and LangChai
 
 The extraction process retries validation failures by sending the assistant's previous response and a `VALIDATION ERROR:` message back to the model. Tickets that still fail after two retries are marked for manual review.
 
-**Output:** `outputs/ticket_extraction.jsonl`
+**Output:** outputs/ticket_extractions.jsonl
 
 **Additional observations:**
 - 32 tickets failed validation on the first attempt.
@@ -305,7 +324,7 @@ The extraction process retries validation failures by sending the assistant's pr
 - 16 failures were schema validation errors.
 - 31 valid records indicated a refund request.
 - 75 valid records had a missing subscriber ID.
-### Task 4 – RAG Policy Assistant
+### Task 4 - RAG Policy Assistant
 
 **Implementation:**
 - Created a Retrieval-Augmented Generation (RAG) pipeline using LangChain concepts and ChromaDB.
@@ -329,7 +348,7 @@ The extraction process retries validation failures by sending the assistant's pr
 **Conclusion:**
 
 The RAG Policy Assistant successfully retrieves relevant policy information and generates answers based on the provided documents. It also avoids answering unsupported questions by returning a fallback response. All 12 answerable questions and all 4 unanswerable questions were handled correctly in the final evaluation.
-## Part D – Task 5: Retention Copilot
+### Task 5 - Retention Copilot
 
 ### 1. Objective
 Developed an AI-powered Retention Copilot that generates personalized retention recommendations for high-risk Tata Play subscribers using churn predictions, customer segments, recharge behaviour, and company retention policies.
