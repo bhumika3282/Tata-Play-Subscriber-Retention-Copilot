@@ -1,5 +1,6 @@
 
 import sqlite3
+from pathlib import Path
 
 conn = sqlite3.connect("data/tataplay.db")
 
@@ -8,7 +9,9 @@ queries = {
         SELECT
             p.plan_id,
             p.plan_name,
-            ROUND(SUM(r.amount_inr), 2) AS total_revenue
+            ROUND(SUM(r.amount_inr), 2) AS total_revenue,
+            ROUND(AVG(r.amount_inr), 2) AS average_recharge,
+            COUNT(DISTINCT s.subscriber_id) AS unique_subscribers
         FROM plans p
         JOIN subscribers s ON p.plan_id = s.plan_id
         JOIN recharges r ON s.subscriber_id = r.subscriber_id
@@ -27,24 +30,46 @@ queries = {
             ON s.subscriber_id = r.subscriber_id
             AND LOWER(r.status) = 'success'
         WHERE r.subscriber_id IS NULL
+        ORDER BY s.subscriber_id
     """,
 
     "Q3 - City ranking": """
+        WITH subscriber_revenue AS (
+            SELECT
+                s.subscriber_id,
+                s.city,
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN LOWER(r.status) = 'success'
+                            THEN r.amount_inr
+                            ELSE 0
+                        END
+                    ), 0
+                ) AS total_recharge
+            FROM subscribers s
+            LEFT JOIN recharges r
+                ON s.subscriber_id = r.subscriber_id
+            GROUP BY s.subscriber_id, s.city
+        )
         SELECT
+            subscriber_id,
             city,
-            COUNT(*) AS total_subscribers,
+            total_recharge,
             RANK() OVER (
-                ORDER BY COUNT(*) DESC
+                PARTITION BY city
+                ORDER BY total_recharge DESC
             ) AS city_rank,
             DENSE_RANK() OVER (
-                ORDER BY COUNT(*) DESC
+                PARTITION BY city
+                ORDER BY total_recharge DESC
             ) AS dense_rank,
             ROW_NUMBER() OVER (
-                ORDER BY COUNT(*) DESC, city
+                PARTITION BY city
+                ORDER BY total_recharge DESC, subscriber_id
             ) AS row_num
-        FROM subscribers
-        GROUP BY city
-        ORDER BY city_rank
+        FROM subscriber_revenue
+        ORDER BY city, city_rank, subscriber_id
     """,
 
     "Q4 - TP00010 running total": """
@@ -60,11 +85,10 @@ queries = {
             ) AS running_total
         FROM recharges
         WHERE subscriber_id = 'TP00010'
+          AND recharge_date <= '2026-02-28'
         ORDER BY recharge_date, recharge_id
     """
 }
-
-from pathlib import Path
 
 output = []
 
@@ -77,10 +101,12 @@ for title, query in queries.items():
     rows = cursor.fetchall()
     columns = [description[0] for description in cursor.description]
 
-    output.append("\n" + "=" * 55)
-    output.append(title)
-    output.append("=" * 55)
-    output.append("Columns: " + ", ".join(columns))
+    output.extend([
+        "\n" + "=" * 55,
+        title,
+        "=" * 55,
+        "Columns: " + ", ".join(columns)
+    ])
 
     for row in rows:
         output.append(str(row))

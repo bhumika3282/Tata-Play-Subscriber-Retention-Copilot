@@ -37,9 +37,23 @@ subscribers["auto_renew"] = (
     .astype(str)
     .str.strip()
     .str.lower()
-    .replace({"yes": "Yes", "no": "No"})
+    .replace({
+        "yes": "Yes",
+        "y": "Yes",
+        "no": "No",
+        "n": "No"
+    })
+)
+# Clean age values
+subscribers["age"] = pd.to_numeric(
+    subscribers["age"],
+    errors="coerce"
 )
 
+subscribers.loc[
+    ~subscribers["age"].between(10, 100),
+    "age"
+] = pd.NA
 # Save cleaned subscribers data
 subscribers.to_csv(
     "data/cleaned/subscribers_clean.csv",
@@ -61,15 +75,16 @@ recharges = recharges.drop_duplicates()
 recharges["amount_inr"] = (
     recharges["amount_inr"]
     .astype(str)
+    .str.replace(r"(?i)^INR\s*", "", regex=True)
     .str.replace("₹", "", regex=False)
     .str.replace(",", "", regex=False)
+    .str.strip()
 )
 
 recharges["amount_inr"] = pd.to_numeric(
     recharges["amount_inr"],
     errors="coerce"
 )
-
 # Standardize status values
 recharges["status"] = (
     recharges["status"]
