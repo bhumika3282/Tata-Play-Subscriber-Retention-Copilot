@@ -100,31 +100,11 @@ def _extract(msgs):
     return _json.dumps(rec)
 
 
+PARAPHRASE = [(r"top-?up|topped up|top up", "recharge"), (r"\bmoney\b", "amount"), (r"\bdeducted\b", "debited"),
+              (r"\bback to back\b", "another"), (r"\bget it back\b", "returned"), (r"\bcheaper\b", "downgrade"),
+              (r"\bextra channel packs\b", "add-on packs"), (r"\bat once\b", "at a time"), (r"\bkeep\b", "hold"), (r"\bcustomers?\b", "subscriber"), (r"long-term", "tenure"),
+              (r"likely to leave", "High risk"), (r"breaking up|freezing", "pixelation"), (r"\bpicture\b", "signal")]
 
-PARAPHRASE = [
-    (r"top-?up|topped up|top up", "recharge"),
-    (r"\bmoney\b", "amount"),
-    (r"\bdeducted\b", "debited"),
-    (r"\bback to back\b", "another"),
-    (r"\bget it back\b", "returned"),
-    (r"\bcheaper\b", "downgrade"),
-    (r"\bextra channel packs\b", "add-on packs"),
-    (r"\bat once\b", "at a time"),
-    (r"\bkeep\b", "hold"),
-    (r"\bcustomers?\b", "subscriber"),
-    (r"long-term", "tenure"),
-    (r"likely to leave", "High risk"),
-    (r"breaking up|freezing", "pixelation"),
-    (r"\bpicture\b", "signal"),
-
-    # Additional policy question mappings
-
-    (r"\bhow long\b|\bhow quickly\b", "within"),
-    (r"\brefund\b|\brefunds\b", "returned"),
-    (r"\bretention offers?\b", "loyalty discount free add-on pack auto-renew setup call"),
-    (r"\btechnician visit\b", "technician visit scheduled"),
-    (r"\bchange my subscription plan\b|\bchange.*plan\b", "upgrade downgrade"),
-]
 
 def _paraphrase(question):
     """A small paraphrase table: lets the mock match a question to a policy sentence worded differently, as a real model would."""
@@ -143,16 +123,15 @@ def _policy(system, user):
     qs = _stems(_paraphrase(question))
     df = {q: sum(q in _stems(s) for s in sents) for q in qs}
     best, best_score = None, 0.0
-
     for s in sents:
         sc = sum(1.0 / df[q] for q in qs & _stems(s))
         if sc > best_score:
             best, best_score = s, sc
-
     if best is None or best_score < 1.0:
         return "I don't have enough information to answer that."
-
     return best
+
+
 def _brief(user):
     facts = dict(re.findall(r"^(\w+):[ \t]*(\S.*)$", user.split("POLICY CONTEXT:")[0], re.M))
     ctx = user.split("POLICY CONTEXT:")[-1]
