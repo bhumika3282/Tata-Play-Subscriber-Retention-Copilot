@@ -1,17 +1,19 @@
 
 import pandas as pd
 import os
+import shutil
 
-# Create output folder
+# Create required output folders
+os.makedirs("data/clean", exist_ok=True)
 os.makedirs("data/cleaned", exist_ok=True)
 
-# Load subscribers data
+# -------------------------
+# 1. CLEAN SUBSCRIBERS
+# -------------------------
+
 subscribers = pd.read_csv("data/raw/subscribers.csv")
+subscribers = subscribers.drop_duplicates().copy()
 
-# Remove duplicate rows
-subscribers = subscribers.drop_duplicates()
-
-# Clean city names
 city_mapping = {
     "chennai": "Chennai",
     "madras": "Chennai",
@@ -24,114 +26,125 @@ city_mapping = {
 }
 
 subscribers["city"] = (
-    subscribers["city"]
-    .str.strip()
-    .str.lower()
+    subscribers["city"].astype(str)
+    .str.strip().str.lower()
     .replace(city_mapping)
     .str.title()
 )
 
-# Standardize auto-renew values
 subscribers["auto_renew"] = (
-    subscribers["auto_renew"]
-    .astype(str)
-    .str.strip()
-    .str.lower()
+    subscribers["auto_renew"].astype(str)
+    .str.strip().str.lower()
     .replace({
-        "yes": "Yes",
-        "y": "Yes",
-        "no": "No",
-        "n": "No"
+        "yes": "Yes", "y": "Yes",
+        "no": "No", "n": "No"
     })
 )
-# Clean age values
+
 subscribers["age"] = pd.to_numeric(
-    subscribers["age"],
-    errors="coerce"
+    subscribers["age"], errors="coerce"
 )
 
 subscribers.loc[
     ~subscribers["age"].between(10, 100),
     "age"
 ] = pd.NA
-# Save cleaned subscribers data
-subscribers.to_csv(
-    "data/cleaned/subscribers_clean.csv",
-    index=False
-)
 
-print("Subscribers data cleaned successfully!")
-print("Cleaned rows:", len(subscribers))
-print("City counts:")
+# Save required and compatibility outputs
+subscribers.to_csv("data/clean/subscribers.csv", index=False)
+subscribers.to_csv("data/cleaned/subscribers_clean.csv", index=False)
+
+print("Subscribers cleaned:", len(subscribers))
 print(subscribers["city"].value_counts())
+print("Auto renew:", subscribers["auto_renew"].value_counts().to_dict())
+print("Missing age:", subscribers["age"].isna().sum())
 
-# Load recharges data
+# -------------------------
+# 2. CLEAN RECHARGES
+# -------------------------
+
 recharges = pd.read_csv("data/raw/recharges.csv")
+recharges = recharges.drop_duplicates().copy()
 
-# Remove duplicate rows
-recharges = recharges.drop_duplicates()
+# Remove recharge rows with unknown subscriber IDs
+valid_subscriber_ids = set(subscribers["subscriber_id"])
+recharges = recharges[
+    recharges["subscriber_id"].isin(valid_subscriber_ids)
+].copy()
 
-# Convert amount to numeric format
-recharges["amount_inr"] = (
-    recharges["amount_inr"]
-    .astype(str)
-    .str.replace(r"(?i)^INR\s*", "", regex=True)
-    .str.replace("₹", "", regex=False)
-    .str.replace(",", "", regex=False)
-    .str.strip()
+# Build subscriber monthly recharge lookup
+monthly_amounts = subscribers.set_index(
+    "subscriber_id"
+)["monthly_recharge_inr"]
+
+# Identify non-plain numeric amounts
+amount_text = recharges["amount_inr"].astype(str).str.strip()
+
+malformed = ~amount_text.str.fullmatch(
+    r"\d+(?:\.\d+)?"
 )
 
+# Rebuild malformed amounts using subscriber monthly recharge
+recharges["amount_inr"] = recharges["amount_inr"].astype(object)
+
+recharges.loc[malformed, "amount_inr"] = (
+    recharges.loc[malformed, "subscriber_id"]
+    .map(monthly_amounts)
+)
+# Convert all amounts to numeric
 recharges["amount_inr"] = pd.to_numeric(
-    recharges["amount_inr"],
-    errors="coerce"
+    recharges["amount_inr"], errors="coerce"
 )
-# Standardize status values
+
+# Standardize status
 recharges["status"] = (
-    recharges["status"]
-    .astype(str)
-    .str.strip()
-    .str.lower()
+    recharges["status"].astype(str)
+    .str.strip().str.lower()
 )
 
-# Save cleaned recharges data
-recharges.to_csv(
-    "data/cleaned/recharges_clean.csv",
-    index=False
-)
+# Parse recharge dates
+recharges["recharge_date"] = pd.to_datetime(
+    recharges["recharge_date"], errors="coerce"
+).dt.strftime("%Y-%m-%d")
 
-print("\nRecharges data cleaned successfully!")
-print("Cleaned rows:", len(recharges))
-print("\nStatus counts:")
+# Save required and compatibility outputs
+recharges.to_csv("data/clean/recharges.csv", index=False)
+recharges.to_csv("data/cleaned/recharges_clean.csv", index=False)
+
+print("\nRecharges cleaned:", len(recharges))
+print("Status counts:")
 print(recharges["status"].value_counts())
+print("Successful recharge total:",
+      recharges.loc[
+          recharges["status"] == "success", "amount_inr"
+      ].sum())
 
-# Load tickets data
+# -------------------------
+# 3. COPY PLANS UNCHANGED
+# -------------------------
+
+shutil.copy2(
+    "data/raw/plans.csv",
+    "data/clean/plans.csv"
+)
+
+# -------------------------
+# 4. CLEAN TICKETS FOR PART D
+# -------------------------
+
 tickets = pd.read_csv("data/raw/tickets.csv")
+tickets = tickets.drop_duplicates().copy()
 
-# Remove duplicate rows
-tickets = tickets.drop_duplicates()
-
-# Clean text column
-tickets["text"] = (
-    tickets["text"]
-    .astype(str)
-    .str.strip()
-)
-
-# Standardize ticket categories
+tickets["text"] = tickets["text"].astype(str).str.strip()
 tickets["true_category"] = (
-    tickets["true_category"]
-    .astype(str)
-    .str.strip()
-    .str.lower()
+    tickets["true_category"].astype(str)
+    .str.strip().str.lower()
 )
 
-# Save cleaned tickets data
 tickets.to_csv(
     "data/cleaned/tickets_clean.csv",
     index=False
 )
 
-print("\nTickets data cleaned successfully!")
-print("Cleaned rows:", len(tickets))
-print("\nTicket category counts:")
-print(tickets["true_category"].value_counts())
+print("\nTickets cleaned:", len(tickets))
+print("\nAll cleaning steps completed successfully.")
