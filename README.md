@@ -358,7 +358,7 @@ Developed an AI-powered Retention Copilot that generates personalized retention 
 - Reused the shared feature engineering function from Part B.
 - Loaded the trained Random Forest churn model.
 - Predicted churn probability and classified subscribers into High, Medium, and Low risk categories.
-- Verified predictions against the original Part B test scores.
+- Generated churn-risk predictions using the trained Part B model and subscriber features.
 - Retrieved relevant retention policy information using the RAG system developed in Task 4.
 - Used the LLM to generate structured retention briefs.
 - Validated generated responses using Pydantic.
